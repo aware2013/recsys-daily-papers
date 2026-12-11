@@ -15,3 +15,6 @@ Thumbs.db
 
 # Env
 .env
+
+# Local output from the optional uplift research stage
+.uplift-artifacts/

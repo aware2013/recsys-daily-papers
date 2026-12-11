@@ -1,0 +1,3 @@
+# Optional dependencies for uplift model experiments. The daily digest does not
+# install this file, so its GitHub Actions image stays lightweight.
+torch>=2.2,<3

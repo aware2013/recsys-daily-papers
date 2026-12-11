@@ -29,6 +29,8 @@ permissions:
 jobs:
   digest:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,6 +55,8 @@ jobs:
           FEISHU_BITABLE_URL: ${{ secrets.FEISHU_BITABLE_URL }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           DATE_OVERRIDE: ${{ github.event.inputs.date_override || '' }}
+          UPLIFT_AUTORESEARCH_ENABLED: ${{ github.event_name == 'schedule' || github.event.inputs.dry_run != 'true' }}
+          UPLIFT_OUTPUT_DIR: .uplift-artifacts
         run: |
           cd src
           if [ "$DRY_RUN" = "true" ]; then
@@ -75,4 +79,81 @@ jobs:
           else
             git commit -m "docs: daily papers digest $(date +%Y-%m-%d)"
             git push
+          fi
+
+      - name: Ensure research artifact manifest
+        if: always()
+        run: |
+          mkdir -p .uplift-artifacts
+          if [ ! -f .uplift-artifacts/candidate.json ]; then
+            printf '{"status":"no_candidate","papers":[],"proposal":null}\n' > .uplift-artifacts/candidate.json
+          fi
+
+      - name: Upload uplift research artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uplift-research-${{ github.run_id }}
+          path: .uplift-artifacts/candidate.json
+          if-no-files-found: error
+          retention-days: 30
+
+  uplift-proposal:
+    needs: digest
+    if: github.event_name == 'schedule' || github.event.inputs.dry_run != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt --quiet
+
+      - name: Download research artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: uplift-research-${{ github.run_id }}
+          path: .uplift-artifacts
+
+      - name: Apply candidate in a review branch
+        id: candidate
+        env:
+          BRANCH_NAME: auto/uplift-${{ github.run_id }}
+        run: |
+          git fetch origin main
+          git switch --create "$BRANCH_NAME" origin/main
+          python -m src.research.apply_candidate --artifact-dir .uplift-artifacts
+          if git diff --quiet -- src/uplift/model.py src/uplift/losses.py; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --check
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open a draft pull request
+        if: steps.candidate.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: auto/uplift-${{ github.run_id }}
+        run: |
+          git config user.name "recsys-bot"
+          git config user.email "bot@recsys-daily.example.com"
+          git add src/uplift/model.py src/uplift/losses.py
+          git commit -m "research: candidate uplift model change"
+          git push --force origin "$BRANCH_NAME"
+          if gh pr list --head "$BRANCH_NAME" --json url --jq 'length' | grep -q '^0$'; then
+            gh pr create --draft --base main --head "$BRANCH_NAME" \
+              --title "Uplift model candidate from daily paper research" \
+              --body-file .uplift-artifacts/pr-body.md
+          else
+            PR_URL=$(gh pr list --head "$BRANCH_NAME" --json url --jq '.[0].url')
+            gh pr edit "$PR_URL" --body-file .uplift-artifacts/pr-body.md
           fi

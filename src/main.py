@@ -19,6 +19,7 @@ from src.processor.ranker import rank_papers
 from src.output.markdown_generator import generate_daily_report, update_index
 from src.output.feishu_notifier import send_notification
 from src.output.feishu_bitable import sync_to_bitable
+from src.research.auto_uplift import initialize_artifact_dir, run_daily_research
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("main")
@@ -32,6 +33,13 @@ PROCESSED_IDS_FILE = os.path.join(PROJECT_ROOT, "data", "processed_ids.yaml")
 def run(date_str: str = "", dry_run: bool = False):
     if not date_str:
         date_str = datetime.now().strftime("%Y-%m-%d")
+
+    auto_research_enabled = os.getenv("UPLIFT_AUTORESEARCH_ENABLED", "false").lower() in ("1", "true", "yes")
+    research_output_dir = os.getenv("UPLIFT_OUTPUT_DIR", ".uplift-artifacts")
+    if not os.path.isabs(research_output_dir):
+        research_output_dir = os.path.join(PROJECT_ROOT, research_output_dir)
+    if auto_research_enabled and not dry_run:
+        initialize_artifact_dir(research_output_dir, date_str)
 
     logger.info(f"=== Starting daily digest for {date_str} ===")
 
@@ -55,6 +63,14 @@ def run(date_str: str = "", dry_run: bool = False):
     # Step 4: LLM Process
     logger.info("[4/7] LLM summarization & classification...")
     papers = llm_process(papers)
+
+    if auto_research_enabled and not dry_run:
+        logger.info("[4a/7] Analyzing uplift papers and preparing an isolated model proposal...")
+        try:
+            run_daily_research(papers, date_str, research_output_dir)
+        except Exception:
+            # Research automation must not block the existing daily digest.
+            logger.exception("Uplift research stage failed; continuing daily digest")
 
     # Step 5: Split into buckets
     logger.info("[5/7] Splitting papers into buckets...")
