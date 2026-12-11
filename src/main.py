@@ -17,7 +17,7 @@ from src.processor.filter import filter_papers, save_processed_ids
 from src.processor.llm_processor import process_papers as llm_process
 from src.processor.ranker import rank_papers
 from src.output.markdown_generator import generate_daily_report, update_index
-from src.output.feishu_notifier import send_notification
+from src.output.feishu_notifier import send_notification, select_papers_for_notification
 from src.output.feishu_bitable import sync_to_bitable
 from src.research.auto_uplift import initialize_artifact_dir, run_daily_research
 
@@ -64,14 +64,6 @@ def run(date_str: str = "", dry_run: bool = False):
     logger.info("[4/7] LLM summarization & classification...")
     papers = llm_process(papers)
 
-    if auto_research_enabled and not dry_run:
-        logger.info("[4a/7] Analyzing uplift papers and preparing an isolated model proposal...")
-        try:
-            run_daily_research(papers, date_str, research_output_dir)
-        except Exception:
-            # Research automation must not block the existing daily digest.
-            logger.exception("Uplift research stage failed; continuing daily digest")
-
     # Step 5: Split into buckets
     logger.info("[5/7] Splitting papers into buckets...")
     bucket_map = {}
@@ -100,6 +92,15 @@ def run(date_str: str = "", dry_run: bool = False):
         generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     )
     digest.stats = {"推荐算法": len(recsys_papers), "营销增长": len(growth_papers)}
+
+    if auto_research_enabled and not dry_run:
+        logger.info("[6a/7] Analyzing uplift papers from the selected Feishu marketing list...")
+        try:
+            marketing_push_papers = select_papers_for_notification(digest, "营销增长")
+            run_daily_research(marketing_push_papers, date_str, research_output_dir)
+        except Exception:
+            # Research automation must not block the existing daily digest.
+            logger.exception("Uplift research stage failed; continuing daily digest")
 
     year_month = date_str[:7].replace("-", "/")
     report_path = os.path.join(PAPERS_DIR, year_month, f"{date_str[-2:]}.md")

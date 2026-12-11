@@ -13,14 +13,24 @@ logger = logging.getLogger(__name__)
 COLORS = {"推荐算法": "blue", "营销增长": "green"}
 
 
+def select_papers_for_notification(digest: DailyDigest, bucket: str) -> list:
+    """Return the same ranked papers that the Feishu notifier will send."""
+    selected = [
+        paper
+        for paper in digest.papers
+        if digest.bucket_map.get(paper.arxiv_id) == bucket
+    ]
+    return selected[:FEISHU_MAX_PER_BUCKET]
+
+
 def send_notification(digest: DailyDigest) -> bool:
     webhook_url = os.environ.get("FEISHU_WEBHOOK_URL", "")
     if not webhook_url:
         logger.warning("FEISHU_WEBHOOK_URL not set, skipping push")
         return False
 
-    recsys = [p for p in digest.papers if digest.bucket_map.get(p.arxiv_id) == "推荐算法"]
-    growth = [p for p in digest.papers if digest.bucket_map.get(p.arxiv_id) == "营销增长"]
+    recsys = select_papers_for_notification(digest, "推荐算法")
+    growth = select_papers_for_notification(digest, "营销增长")
 
     ok = True
     if recsys:

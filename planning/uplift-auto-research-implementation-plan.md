@@ -8,7 +8,7 @@
 
 本项目以现有 `recsys-daily-papers` 为入口和控制面继续开发，不另建一套论文抓取/日报系统。现有的 arXiv 抓取、Semantic Scholar 补充、LLM 摘要分类、Markdown 日报、GitHub Pages、飞书通知和 Bitable 同步都要保留。
 
-**当前实现状态（2026-12-11）：** 本地 `main` 已快进到 `origin/main` 的 `118e9af`。新增了共享表示、多 treatment head 与 MIL bag-loss 原型，并扩展每日 workflow：分析最多 3 篇相关论文，生成最多 1 个受路径限制的候选代码补丁，通过语法/路径检查后开 draft PR。该工作流需部署到默认分支后才会生效。模型没有训练或 benchmark；Actions artifact 暂存研究卡 30 天。
+**当前实现状态（2026-12-11）：** 新增了共享表示、多 treatment head 与 MIL bag-loss 原型，并扩展每日 workflow：复用当天营销增长频道的实际推送列表，分析其中最多 3 篇 uplift 相关论文，生成最多 1 个受路径限制的候选代码补丁，通过语法/路径检查后开 draft PR。模型没有训练或 benchmark；Actions artifact 暂存研究卡 30 天。
 
 新增能力按阶段接入：
 
@@ -203,7 +203,7 @@ GitHub Actions 可以处理 CPU 检索、候选筛选和任务编排；训练由
 | 阶段 | 实施内容 | 验收标准 |
 |---|---|---|
 | 0. 同步与基线 | **部分完成**：快进本机 `main` 到远端最新；更新 README 的 API/时间说明 | 本机代码与 `origin/main` 的 `118e9af` 对齐；日报 workflow 暂存范围仍为 `papers/`、`data/`、`docs/`；本计划位于 `planning/`，不会进入每日自动提交路径。Secrets 的实际值不读取、不写入文档 |
-| 1. 论文研究卡与候选改动 | **原型已实现**：从当日抓取结果筛 uplift 论文，优先分析 arXiv HTML；研究卡记录证据，最多生成一个模型补丁并走 draft PR | 部署后通过 GitHub Actions 首次运行核验运行时长/API 用量、artifact 和 PR 权限；日报分析失败不会阻断日报；代码范围受限、附论文证据，不自动合并 |
+| 1. 论文研究卡与候选改动 | **原型已实现**：复用营销增长频道实际推送论文，再筛 uplift 相关项；优先分析 arXiv HTML，研究卡记录证据，最多生成一个模型补丁并走 draft PR | 通过 GitHub Actions 首次运行核验运行时长/API 用量、artifact 和 PR 权限；日报分析失败不会阻断日报；代码范围受限、附论文证据，不自动合并 |
 | 2. 私有研究记录 | 建立 paper/idea/experiment/run 关系、历史结果检索和日报摘要 | 可从一次 run 回溯到论文、提案、commit、数据版本和评估报告；私有内容不进入公开自动提交 |
 | 3. 离线 benchmark | 建数据适配器、策略价值估计器、固定 baselines、配对 CI 和报告 | MT-LIFT 主实验与 Lazada 外部评估可复现；测试集封存；增量转化和置信区间可追溯 |
 | 4. GPU worker | 加实验 dispatch、排队、checkpoint/产物上传、费用/失败处理 | 一个已批准实验可以从配置完整跑到私有归档；GPU 不可用时不会无限重试 |

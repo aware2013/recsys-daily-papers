@@ -29,6 +29,6 @@
 
 基于现有日报项目扩展的营销发券 uplift 研究计划见 [`planning/uplift-auto-research-implementation-plan.md`](planning/uplift-auto-research-implementation-plan.md)。计划保留日报、飞书通知和 Bitable 同步，并分阶段增加论文研究记录、固定预算策略价值评估和远端 GPU 执行。
 
-初始的共享表示、多 treatment outcome heads 和 MIL bag loss 原型见 [`experiments/uplift/README.md`](experiments/uplift/README.md)。每日 workflow 会分析最多 3 篇相关新论文，并为最多 1 个候选改动生成 draft PR；PR 只会修改 `src/uplift/model.py` 或 `src/uplift/losses.py`，不会自动合并。论文分析和 PR 描述以 arXiv HTML 为优先来源，不可用时回退到摘要。研究卡片作为 GitHub Actions artifact 保留 30 天。
+初始的共享表示、多 treatment outcome heads 和 MIL bag loss 原型见 [`experiments/uplift/README.md`](experiments/uplift/README.md)。每日 workflow 复用当天营销增长频道实际选出的飞书推送列表，再筛选并分析最多 3 篇 uplift 相关论文，为最多 1 个候选改动生成 draft PR；PR 只会修改 `src/uplift/model.py` 或 `src/uplift/losses.py`，不会自动合并。论文分析和 PR 描述以 arXiv HTML 为优先来源，不可用时回退到摘要。研究卡片作为 GitHub Actions artifact 保留 30 天。
 
 部署后需要配置 `DEEPSEEK_API_KEY`，并在仓库 Actions 设置中允许 workflow 创建 pull request。当前不安装 PyTorch、不训练模型，也没有 benchmark 结果；候选代码通过路径和语法检查仍不代表模型有效。实验数据、模型权重和未公开研究记录应存放在私有持久化存储中，不要提交到公开仓库。
